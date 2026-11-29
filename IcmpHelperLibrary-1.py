@@ -373,6 +373,7 @@ class IcmpHelperLibrary:
             self.__icmpIdentifier_isValid = False
             self.__icmpSequenceNumber_isValid = False
             self.__icmpData_isValid = False
+            self.__icmpHeaderChecksum_isValid = False
 
         # ############################################################################################################ #
         # IcmpPacket_EchoReply Getters                                                                                 #
@@ -442,6 +443,9 @@ class IcmpHelperLibrary:
         def getIcmpData_isValid(self):
             return self.__icmpData_isValid
 
+        def getIcmpHeaderChecksum_isValid(self):
+            return self.__icmpHeaderChecksum_isValid
+
         # ############################################################################################################ #
         # IcmpPacket_EchoReply Setters                                                                                 #
         #                                                                                                              #
@@ -460,6 +464,9 @@ class IcmpHelperLibrary:
 
         def setIcmpData_isValid(self, booleanValue):
             self.__icmpData_isValid = booleanValue
+
+        def setIcmpHeaderChecksum_isValid(self, booleanValue):
+            self.__icmpHeaderChecksum_isValid = booleanValue
 
         # ############################################################################################################ #
         # IcmpPacket_EchoReply Private Functions                                                                       #
