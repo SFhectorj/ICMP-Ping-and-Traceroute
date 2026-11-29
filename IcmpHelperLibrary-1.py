@@ -482,7 +482,7 @@ class IcmpHelperLibrary:
         def printResultToConsole(self, ttl, timeReceived, addr):
             bytes = struct.calcsize("d")
             timeSent = struct.unpack("d", self.__recvPacket[28:28 + bytes])[0]
-            print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d        Identifier=%d    Sequence Number=%d    %s" %
+            print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d        Identifier=%d    Sequence Number=%d    %s    Valid=%s" %
                   (
                       ttl,
                       (timeReceived - timeSent) * 1000,
@@ -490,9 +490,17 @@ class IcmpHelperLibrary:
                       self.getIcmpCode(),
                       self.getIcmpIdentifier(),
                       self.getIcmpSequenceNumber(),
-                      addr[0]
+                      addr[0],
+                      self.isValidResponse()
                   )
                  )
+            if not self.isValidResponse():
+                if not self.getIcmpIdentifier_isValid():
+                    print("    Validation failed: identifier does not match the request.")
+                if not self.getIcmpSequenceNumber_isValid():
+                    print("    Validation failed: sequence number does not match the request.")
+                if not self.getIcmpData_isValid():
+                    print("    Validation failed: raw data does not match the request.")
 
     # ################################################################################################################ #
     # Class IcmpHelperLibrary                                                                                          #
