@@ -509,6 +509,44 @@ class IcmpHelperLibrary:
                 if not self.getIcmpData_isValid():
                     print("    Validation failed: raw data does not match the request.")
 
+        def calculateIcmpChecksum(self):
+            '''
+            This function calculates the checksum of the ICMP packet.
+            It extracts the ICMP portion of the packet, sets the checksum field to zero,
+            and then calculates the checksum over the entire ICMP packet.
+            '''
+            # Extract the ICMP portion of the packet
+            packet = self.__recvPacket
+
+            # Determine the offset of the ICMP header based on the IP version
+            if packet[0] >> 4 == 4: # IPv4
+                icmpOffset = (packet[0] & 0x0F) * 4
+            else:
+                icmpOffset = 0
+
+            # Create a mutable bytearray from the ICMP portion of the packet
+            icmpData = bytearray(packet[icmpOffset:])
+
+            # Set the checksum field to zero before calculation because the checksum is calculated over the entire ICMP packet, including the checksum field itself. 
+            # Setting it to zero ensures it doesnt include the previous checksum value in the calculation, which would result in an incorrect checksum.
+            icmpData[2:4] = b"\x00\x00"
+
+            # Calculate the checksum
+            if len(icmpData) % 2 != 0:
+                icmpData.append(0)
+
+            checksum = 0
+
+            # Add each 16-bit segment to the checksum
+            for position in range(0, len(icmpData), 2):
+                checksum += (icmpData[position] << 8) + icmpData[position + 1]
+
+            # Add the carry bits to the lower 16 bits
+            while checksum >> 16:
+                checksum = (checksum & 0xFFFF) + (checksum >> 16)
+
+            return (~checksum) & 0xFFFF # Return the one's complement of the checksum, masked to 16 bits
+
     # ################################################################################################################ #
     # Class IcmpHelperLibrary                                                                                          #
     #                                                                                                                  #
