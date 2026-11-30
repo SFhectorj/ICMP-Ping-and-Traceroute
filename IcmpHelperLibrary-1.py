@@ -211,11 +211,15 @@ class IcmpHelperLibrary:
             identifierMatches = (self.getPacketIdentifier() == icmpReplyPacket.getICMPIdentifier())
             sequenceMatches = (self.getPacketSequenceNumber() == icmpReplyPacket.getIcmpSequenceNumber())
             dataMatches = (self.getDataRaw() == icmpReplyPacket.getIcmpData())
+            expectedChecksum = icmpReplyPacket.calculateIcmpChecksum()
+            actualChecksum = icmpReplyPacket.getIcmpHeaderChecksum()
+            checksumMatches = expectedChecksum == actualChecksum
 
             icmpReplyPacket.setIcmpIdentifier_isValid(identifierMatches)
             icmpReplyPacket.setIcmpSequenceNumber_isValid(sequenceMatches)
             icmpReplyPacket.setIcmpData_isValid(dataMatches)
-            icmpReplyPacket.setIsValidResponse(identifierMatches and sequenceMatches and dataMatches)
+            icmpReplyPacket.setIsValidResponse(identifierMatches and sequenceMatches and dataMatches and checksumMatches)
+            icmpReplyPacket.setIcmpHeaderChecksum_isValid(checksumMatches)
 
             if self.__DEBUG_IcmpPacket:
                 print(
@@ -234,6 +238,12 @@ class IcmpHelperLibrary:
                     f"Data: expected={self.getDataRaw()!r}, "
                     f"actual={icmpReplyPacket.getIcmpData()!r}, "
                     f"result={'MATCH' if dataMatches else 'MISMATCH'}"
+                )
+
+                print(
+                    f"Checksum: expected={expectedChecksum:#06x}, "
+                    f"actual={actualChecksum:#06x}, "
+                    f"result={'MATCH' if checksumMatches else 'MISMATCH'}"
                 )
 
         # ############################################################################################################ #
@@ -508,6 +518,8 @@ class IcmpHelperLibrary:
                     print("    Validation failed: sequence number does not match the request.")
                 if not self.getIcmpData_isValid():
                     print("    Validation failed: raw data does not match the request.")
+                if not self.getIcmpHeaderChecksum_isValid():
+                    print("    Validation failed: checksum does not match the calculated value.")
 
         def calculateIcmpChecksum(self):
             '''
