@@ -289,8 +289,17 @@ class IcmpHelperLibrary:
                     print("  *        *        *        *        *    Request timed out (By no remaining time left).")
 
                 else:
-                    # Fetch the ICMP type and code from the received packet
-                    icmpType, icmpCode = recvPacket[20:22]
+                    # # Fetch the ICMP type and code from the received packet
+                    # icmpType, icmpCode = recvPacket[20:22]
+
+                    # Update to let the method choose the correct offset without assuming the ICMP header is always at byte 20. 
+                    # This allows for IPv6 and other variations.
+                    if recvPacket[0] >> 4 == 4:  # IPv4
+                        icmpOffset = (recvPacket[0] & 0x0F) * 4
+                    else:
+                        icmpOffset = 0
+
+                    icmpType, icmpCode = recvPacket[icmpOffset:icmpOffset + 2]  # Reads exactly 2 bytes starting where ICMP begins
 
                     if icmpType == 11:                          # Time Exceeded
                         print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d    %s" %
