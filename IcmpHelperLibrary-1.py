@@ -208,7 +208,7 @@ class IcmpHelperLibrary:
 
         def __validateIcmpReplyPacketWithOriginalPingData(self, icmpReplyPacket):
             # Hint: Work through comparing each value and identify if this is a valid response.
-            identifierMatches = (self.getPacketIdentifier() == icmpReplyPacket.getICMPIdentifier())
+            identifierMatches = (self.getPacketIdentifier() == icmpReplyPacket.getIcmpIdentifier())
             sequenceMatches = (self.getPacketSequenceNumber() == icmpReplyPacket.getIcmpSequenceNumber())
             dataMatches = (self.getDataRaw() == icmpReplyPacket.getIcmpData())
             expectedChecksum = icmpReplyPacket.calculateIcmpChecksum()
@@ -221,7 +221,8 @@ class IcmpHelperLibrary:
             icmpReplyPacket.setIsValidResponse(identifierMatches and sequenceMatches and dataMatches and checksumMatches)
             icmpReplyPacket.setIcmpHeaderChecksum_isValid(checksumMatches)
 
-            if self.__DEBUG_IcmpPacket:
+            # if self.__DEBUG_IcmpPacket:
+            if self.__DEBUG_IcmpPacket or not icmpReplyPacket.isValidResponse():
                 print(
                     f"Identifier: expected={self.getPacketIdentifier()}, "
                     f"actual={icmpReplyPacket.getIcmpIdentifier()}, "
@@ -293,7 +294,7 @@ class IcmpHelperLibrary:
                     # icmpType, icmpCode = recvPacket[20:22]
 
                     # Update to let the method choose the correct offset without assuming the ICMP header is always at byte 20. 
-                    # This allows for IPv6 and other variations.
+                    # Handles IPv4 headers of different lengths, or no IPv4 header.
                     if recvPacket[0] >> 4 == 4:  # IPv4
                         icmpOffset = (recvPacket[0] & 0x0F) * 4
                     else:
@@ -638,6 +639,10 @@ class IcmpHelperLibrary:
             packetSequenceNumber = i
 
             icmpPacket.buildPacket_echoRequest(packetIdentifier, packetSequenceNumber)  # Build ICMP for IP payload
+            # Temporary Test: change the expected sequence after packing the request
+            if i == 0:
+                icmpPacket.setPacketSequenceNumber(packetSequenceNumber + 1)  # This will cause a mismatch for testing purposes
+
             icmpPacket.setIcmpTarget(host)
             icmpPacket.sendEchoRequest()                                                # Build IP
 
@@ -677,7 +682,7 @@ def main():
 
 
     # Choose one of the following by uncommenting out the line
-    icmpHelperPing.sendPing("209.233.126.254")
+    icmpHelperPing.sendPing("127.0.0.1")
     # icmpHelperPing.sendPing("www.google.com")
     # icmpHelperPing.sendPing("gaia.cs.umass.edu")
     # icmpHelperPing.traceRoute("164.151.129.20")
