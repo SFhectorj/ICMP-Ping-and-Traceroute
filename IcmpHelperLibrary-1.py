@@ -398,7 +398,9 @@ class IcmpHelperLibrary:
             # return struct.unpack("!B", self.__recvPacket[20:20 + bytes])[0]
 
             # Method 2
-            return self.__unpackByFormatAndPosition("B", 20)
+            # return self.__unpackByFormatAndPosition("B", 20)
+
+            return self.__unpackByFormatAndPosition("B", self.getIcmpHeaderOffset())
 
         def getIcmpCode(self):
             # Method 1
@@ -406,7 +408,9 @@ class IcmpHelperLibrary:
             # return struct.unpack("!B", self.__recvPacket[21:21 + bytes])[0]
 
             # Method 2
-            return self.__unpackByFormatAndPosition("B", 21)
+            # return self.__unpackByFormatAndPosition("B", 21)
+
+            return self.__unpackByFormatAndPosition("B", self.getIcmpHeaderOffset() + 1)
 
         def getIcmpHeaderChecksum(self):
             # Method 1
@@ -414,7 +418,9 @@ class IcmpHelperLibrary:
             # return struct.unpack("!H", self.__recvPacket[22:22 + bytes])[0]
 
             # Method 2
-            return self.__unpackByFormatAndPosition("H", 22)
+            # return self.__unpackByFormatAndPosition("H", 22)
+
+            return self.__unpackByFormatAndPosition("H", self.getIcmpHeaderOffset() + 2)
 
         def getIcmpIdentifier(self):
             # Method 1
@@ -422,7 +428,9 @@ class IcmpHelperLibrary:
             # return struct.unpack("!H", self.__recvPacket[24:24 + bytes])[0]
 
             # Method 2
-            return self.__unpackByFormatAndPosition("H", 24)
+            #return self.__unpackByFormatAndPosition("H", 24)
+
+            return self.__unpackByFormatAndPosition("H", self.getIcmpHeaderOffset() + 4)
 
         def getIcmpSequenceNumber(self):
             # Method 1
@@ -430,7 +438,9 @@ class IcmpHelperLibrary:
             # return struct.unpack("!H", self.__recvPacket[26:26 + bytes])[0]
 
             # Method 2
-            return self.__unpackByFormatAndPosition("H", 26)
+            # return self.__unpackByFormatAndPosition("H", 26)
+
+            return self.__unpackByFormatAndPosition("H", self.getIcmpHeaderOffset() + 6)
 
         def getDateTimeSent(self):
             # This accounts for bytes 28 through 35 = 64 bits
