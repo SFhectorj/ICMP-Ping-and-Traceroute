@@ -456,6 +456,11 @@ class IcmpHelperLibrary:
         def getIcmpHeaderChecksum_isValid(self):
             return self.__icmpHeaderChecksum_isValid
 
+        def getIcmpHeaderOffset(self):
+            if self.__recvPacket[0] >> 4 == 4:  # IPv4
+                return (self.__recvPacket[0] & 0x0F) * 4
+            return 0
+
         # ############################################################################################################ #
         # IcmpPacket_EchoReply Setters                                                                                 #
         #                                                                                                              #
@@ -527,17 +532,22 @@ class IcmpHelperLibrary:
             It extracts the ICMP portion of the packet, sets the checksum field to zero,
             and then calculates the checksum over the entire ICMP packet.
             '''
-            # Extract the ICMP portion of the packet
-            packet = self.__recvPacket
+            # # Extract the ICMP portion of the packet
+            # packet = self.__recvPacket
 
-            # Determine the offset of the ICMP header based on the IP version
-            if packet[0] >> 4 == 4: # IPv4
-                icmpOffset = (packet[0] & 0x0F) * 4
-            else:
-                icmpOffset = 0
+            # # Determine the offset of the ICMP header based on the IP version
+            # if packet[0] >> 4 == 4: # IPv4
+            #     icmpOffset = (packet[0] & 0x0F) * 4
+            # else:
+            #     icmpOffset = 0
 
-            # Create a mutable bytearray from the ICMP portion of the packet
-            icmpData = bytearray(packet[icmpOffset:])
+            # # Create a mutable bytearray from the ICMP portion of the packet
+            # icmpData = bytearray(packet[icmpOffset:])
+
+            # Making logic reusable
+            # Behaves the same as the above commented out code, but now accessable to other methods.
+            icmpOffset = self.getIcmpHeaderOffset()
+            icmpData = bytearray(self.__recvPacket[icmpOffset:])
 
             # Set the checksum field to zero before calculation because the checksum is calculated over the entire ICMP packet, including the checksum field itself. 
             # Setting it to zero ensures it doesnt include the previous checksum value in the calculation, which would result in an incorrect checksum.
