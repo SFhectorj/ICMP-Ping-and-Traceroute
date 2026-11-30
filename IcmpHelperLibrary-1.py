@@ -443,13 +443,21 @@ class IcmpHelperLibrary:
             return self.__unpackByFormatAndPosition("H", self.getIcmpHeaderOffset() + 6)
 
         def getDateTimeSent(self):
-            # This accounts for bytes 28 through 35 = 64 bits
-            return self.__unpackByFormatAndPosition("d", 28)   # Used to track overall round trip time
-                                                               # time.time() creates a 64 bit value of 8 bytes
+            # # This accounts for bytes 28 through 35 = 64 bits
+            # return self.__unpackByFormatAndPosition("d", 28)   # Used to track overall round trip time
+            #                                                    # time.time() creates a 64 bit value of 8 bytes
+
+            # "d" reads timestamp as a floating point num
+            # Use same format as starter struct.pack("d", time.time())
+            startPosition = self.getIcmpHeaderOffset() + 8
+            return struct.unpack("d", self.__recvPacket[startPosition:startPosition + 8])[0]
 
         def getIcmpData(self):
-            # This accounts for bytes 36 to the end of the packet.
-            return self.__recvPacket[36:].decode('utf-8')
+            # # This accounts for bytes 36 to the end of the packet.
+            # return self.__recvPacket[36:].decode('utf-8')
+
+            startPosition = self.getIcmpHeaderOffset() + 16
+            return self.__recvPacket[startPosition:].decode("utf-8")
 
         def isValidResponse(self):
             return self.__isValidResponse
@@ -512,8 +520,12 @@ class IcmpHelperLibrary:
         #                                                                                                              #
         # ############################################################################################################ #
         def printResultToConsole(self, ttl, timeReceived, addr):
-            bytes = struct.calcsize("d")
-            timeSent = struct.unpack("d", self.__recvPacket[28:28 + bytes])[0]
+            # bytes = struct.calcsize("d")
+            # timeSent = struct.unpack("d", self.__recvPacket[28:28 + bytes])[0]
+
+            # Makes RTT calcultion use the updated timestamp getter
+            # No longer assumes timestamp is at byte 28
+            timeSent = self.getDateTimeSent()
             print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d        Identifier=%d    Sequence Number=%d    %s    Valid=%s" %
                   (
                       ttl,
