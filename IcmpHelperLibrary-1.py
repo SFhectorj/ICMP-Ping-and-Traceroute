@@ -328,7 +328,14 @@ class IcmpHelperLibrary:
                         icmpReplyPacket = IcmpHelperLibrary.IcmpPacket_EchoReply(recvPacket)
                         self.__validateIcmpReplyPacketWithOriginalPingData(icmpReplyPacket)
                         icmpReplyPacket.printResultToConsole(self.getTtl(), timeReceived, addr)
-                        return      # Echo reply is the end and therefore should return
+                        # Returns a dict with a collection of values describing the response.
+                        return {
+                            "valid": icmpReplyPacket.isValidResponse(),
+                            "rtt_ms": (timeReceived - icmpReplyPacket.getDateTimeSent()) * 1000,
+                            "icmp_type": icmpType,
+                            "icmp_code": icmpCode,
+                            "address": addr[0]
+                        }
 
                     else:
                         print("error")
@@ -628,6 +635,9 @@ class IcmpHelperLibrary:
     def __sendIcmpEchoRequest(self, host):
         print("sendIcmpEchoRequest Started...") if self.__DEBUG_IcmpHelperLibrary else 0
 
+        packetsTransmitted = 0  # Tracks request sent
+        validRtts = []      # Empty list to hold Rtts from replies that pass validation
+
         for i in range(4):
             # Build packet
             icmpPacket = IcmpHelperLibrary.IcmpPacket()
@@ -639,12 +649,17 @@ class IcmpHelperLibrary:
             packetSequenceNumber = i
 
             icmpPacket.buildPacket_echoRequest(packetIdentifier, packetSequenceNumber)  # Build ICMP for IP payload
-            # Temporary Test: change the expected sequence after packing the request
-            if i == 0:
-                icmpPacket.setPacketSequenceNumber(packetSequenceNumber + 1)  # This will cause a mismatch for testing purposes
+            # # Temporary Test: change the expected sequence after packing the request
+            # if i == 0:
+            #     icmpPacket.setPacketSequenceNumber(packetSequenceNumber + 1)  # This will cause a mismatch for testing purposes
 
             icmpPacket.setIcmpTarget(host)
-            icmpPacket.sendEchoRequest()                                                # Build IP
+            # icmpPacket.sendEchoRequest()     # Build IP
+            result = icmpPacket.sendEchoRequest()  # Build IP and send ICMP Echo Request
+            packetsTransmitted += 1
+
+            if result is not None and result ["valid"]:
+                validRtts.append(result["rtt_ms"])
 
             icmpPacket.printIcmpPacketHeader_hex() if self.__DEBUG_IcmpHelperLibrary else 0
             icmpPacket.printIcmpPacket_hex() if self.__DEBUG_IcmpHelperLibrary else 0
