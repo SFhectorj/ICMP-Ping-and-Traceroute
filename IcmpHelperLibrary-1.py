@@ -247,6 +247,40 @@ class IcmpHelperLibrary:
                     f"result={'MATCH' if checksumMatches else 'MISMATCH'}"
                 )
 
+        def __icmpErrorMatchesRequest(self, recvPacket, icmpOffset):
+            originalIpStart = icmpOffset + 8
+
+            if len(recvPacket) < originalIpStart + 20:
+                return False
+
+            if recvPacket[originalIpStart] >> 4 != 4:
+                return False
+
+            originalIpLength = (recvPacket[originalIpStart] & 0x0F) * 4
+
+            if originalIpLength < 20:
+                return False
+
+            originalIcmpStart = originalIpStart + originalIpLength
+
+            if len(recvPacket) < originalIcmpStart + 8:
+                return False
+
+            if recvPacket[originalIpStart + 9] != IPPROTO_ICMP:
+                return False
+
+            originalType, originalCode, _, identifier, sequence = struct.unpack(
+                "!BBHHH",
+                recvPacket[originalIcmpStart:originalIcmpStart + 8]
+            )
+
+            return (
+                originalType == 8
+                and originalCode == 0
+                and identifier == self.getPacketIdentifier()
+                and sequence == self.getPacketSequenceNumber()
+            )
+
         # ############################################################################################################ #
         # IcmpPacket Class Public Functions                                                                            #
         #                                                                                                              #
@@ -296,56 +330,81 @@ class IcmpHelperLibrary:
             mySocket.setsockopt(IPPROTO_IP, IP_TTL, struct.pack('I', self.getTtl()))  # Unsigned int - 4 bytes
             try:
                 mySocket.sendto(b''.join([self.__header, self.__data]), (self.__destinationIpAddress, 0))
-                timeLeft = self.__ipTimeout
                 pingStartTime = time.time()
-                startedSelect = time.time()
-                whatReady = select.select([mySocket], [], [], timeLeft)
-                endSelect = time.time()
-                howLongInSelect = (endSelect - startedSelect)
-                if whatReady[0] == []:  # Timeout
-                    print("  *        *        *        *        *    Request timed out.")
-                    return None # Return None to indicate that no valid response was received
-                recvPacket, addr = mySocket.recvfrom(1024)  # recvPacket - bytes object representing data received
-                # addr  - address of socket sending data
-                timeReceived = time.time()
-                timeLeft = timeLeft - howLongInSelect
-                if timeLeft <= 0:
-                    print("  *        *        *        *        *    Request timed out (By no remaining time left).")
+                deadline = time.monotonic() + self.__ipTimeout
 
-                else:
-                    # # Fetch the ICMP type and code from the received packet
-                    # icmpType, icmpCode = recvPacket[20:22]
+                while True:
+                    timeLeft = deadline - time.monotonic()
 
-                    # Update to let the method choose the correct offset without assuming the ICMP header is always at byte 20. 
-                    # Handles IPv4 headers of different lengths, or no IPv4 header.
-                    if recvPacket[0] >> 4 == 4:  # IPv4
+                    if timeLeft <= 0:
+                        print("  *    Request timed out.")
+                        return None
+
+                    whatReady = select.select([mySocket], [], [], timeLeft)
+
+                    if not whatReady[0]:
+                        print("  *    Request timed out.")
+                        return None
+
+                    recvPacket, addr = mySocket.recvfrom(65535)
+                    timeReceived = time.time()
+
+                    if len(recvPacket) < 8:
+                        continue
+
+                    if recvPacket[0] >> 4 == 4:
                         icmpOffset = (recvPacket[0] & 0x0F) * 4
+
+                        if icmpOffset < 20:
+                            continue
                     else:
                         icmpOffset = 0
 
+                    if len(recvPacket) < icmpOffset + 8:
+                        continue
+
                     icmpType, icmpCode = recvPacket[icmpOffset:icmpOffset + 2]  # Reads exactly 2 bytes starting where ICMP begins
+                    description = self.getIcmpDescription(icmpType, icmpCode)
 
-                    if icmpType == 11:                          # Time Exceeded
-                        print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d    %s" %
-                                (
-                                    self.getTtl(),
-                                    (timeReceived - pingStartTime) * 1000,
-                                    icmpType,
-                                    icmpCode,
-                                    addr[0]
-                                )
-                              )
+                    # if icmpType == 11:                          # Time Exceeded
+                    #     print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d    %s" %
+                    #             (
+                    #                 self.getTtl(),
+                    #                 (timeReceived - pingStartTime) * 1000,
+                    #                 icmpType,
+                    #                 icmpCode,
+                    #                 addr[0]
+                    #             )
+                    #           )
 
-                    elif icmpType == 3:                         # Destination Unreachable
-                        print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d    %s" %
-                                  (
-                                      self.getTtl(),
-                                      (timeReceived - pingStartTime) * 1000,
-                                      icmpType,
-                                      icmpCode,
-                                      addr[0]
-                                  )
-                              )
+                    # elif icmpType == 3:                         # Destination Unreachable
+                    #     print("  TTL=%d    RTT=%.0f ms    Type=%d    Code=%d    %s" %
+                    #               (
+                    #                   self.getTtl(),
+                    #                   (timeReceived - pingStartTime) * 1000,
+                    #                   icmpType,
+                    #                   icmpCode,
+                    #                   addr[0]
+                    #               )
+                    #           )
+
+                    # Combines the branches above into one.
+                    if icmpType in (11, 3):
+                        if not self.__icmpErrorMatchesRequest(recvPacket, icmpOffset):
+                            continue  # Ignore this packet and wait for the next one
+                        print(
+                            f"  TTL={self.getTtl()}    "
+                            f"RTT={(timeReceived - pingStartTime) * 1000:.2f} ms    "
+                            f"Type={icmpType}    Code={icmpCode}    "
+                            f"({description})    {addr[0]}"
+                        )
+                        return {
+                            "valid": False,
+                            "rtt_ms": (timeReceived - pingStartTime) * 1000,
+                            "icmp_type": icmpType,
+                            "icmp_code": icmpCode,
+                            "address": addr[0]
+                        }
 
                     elif icmpType == 0:                         # Echo Reply
                         icmpReplyPacket = IcmpHelperLibrary.IcmpPacket_EchoReply(recvPacket)
