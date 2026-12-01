@@ -64,7 +64,7 @@ class IcmpHelperLibrary:
         __packetChecksum = 0            # Valid values are 0-65535 (unsigned short, 16 bits)
         __packetIdentifier = 0          # Valid values are 0-65535 (unsigned short, 16 bits)
         __packetSequenceNumber = 0      # Valid values are 0-65535 (unsigned short, 16 bits)
-        __ipTimeout = 30
+        __ipTimeout = 3
         __ttl = 255                     # Time to live
 
         __DEBUG_IcmpPacket = False      # Allows for debug output
@@ -262,6 +262,28 @@ class IcmpHelperLibrary:
             self.__dataRaw = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
             self.__packAndRecalculateChecksum()
 
+        def getIcmpDescription(self, icmpType, icmpCode):
+            descriptions = {
+                (0, 0): "Echo Reply",
+                (3, 0): "Destination Network Unreachable",
+                (3, 1): "Destination Host Unreachable",
+                (3, 2): "Destination Protocol Unreachable",
+                (3, 3): "Destination Port Unreachable",
+                (3, 4): "Fragmentation Needed",
+                (3, 6): "Destination Network Unknown",
+                (3, 7): "Destination Host Unknown",
+                (3, 9): "Destination Network Administratively Prohibited",
+                (3, 10): "Destination Host Administratively Prohibited",
+                (3, 13): "Communication Administratively Prohibited",
+                (11, 0): "Time to Live Exceeded in Transit",
+                (11, 1): "Fragment Reassembly Time Exceeded"
+            }
+
+            return descriptions.get(
+                (icmpType, icmpCode),
+                f"Unknown ICMP Type {icmpType}, Code {icmpCode}"
+            )
+
         def sendEchoRequest(self):
             if len(self.__icmpTarget.strip()) <= 0 | len(self.__destinationIpAddress.strip()) <= 0:
                 self.setIcmpTarget("127.0.0.1")
@@ -274,7 +296,7 @@ class IcmpHelperLibrary:
             mySocket.setsockopt(IPPROTO_IP, IP_TTL, struct.pack('I', self.getTtl()))  # Unsigned int - 4 bytes
             try:
                 mySocket.sendto(b''.join([self.__header, self.__data]), (self.__destinationIpAddress, 0))
-                timeLeft = 30
+                timeLeft = self.__ipTimeout
                 pingStartTime = time.time()
                 startedSelect = time.time()
                 whatReady = select.select([mySocket], [], [], timeLeft)
@@ -282,6 +304,7 @@ class IcmpHelperLibrary:
                 howLongInSelect = (endSelect - startedSelect)
                 if whatReady[0] == []:  # Timeout
                     print("  *        *        *        *        *    Request timed out.")
+                    return None # Return None to indicate that no valid response was received
                 recvPacket, addr = mySocket.recvfrom(1024)  # recvPacket - bytes object representing data received
                 # addr  - address of socket sending data
                 timeReceived = time.time()
