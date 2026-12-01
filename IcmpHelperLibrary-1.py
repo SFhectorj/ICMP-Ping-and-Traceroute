@@ -663,7 +663,24 @@ class IcmpHelperLibrary:
 
             icmpPacket.printIcmpPacketHeader_hex() if self.__DEBUG_IcmpHelperLibrary else 0
             icmpPacket.printIcmpPacket_hex() if self.__DEBUG_IcmpHelperLibrary else 0
-            # we should be confirming values are correct, such as identifier and sequence number and data
+
+        packetsReceived = len(validRtts)
+        packetLoss = (
+            (packetsTransmitted - packetsReceived) / packetsTransmitted) * 100
+
+        print(f"\n--- {host} ping statistics ---")
+        print(
+            f"{packetsTransmitted} packets transmitted, "
+            f"{packetsReceived} valid Echo Replies received"
+        )
+        print(f"Packet loss: {packetLoss:.1f}%")
+
+        if validRtts:
+            print(f"Minimum RTT: {min(validRtts):.2f} ms")
+            print(f"Maximum RTT: {max(validRtts):.2f} ms")
+            print(f"Average RTT: {sum(validRtts) / packetsReceived:.2f} ms")
+        else:
+            print("RTT statistics unavailable: no valid Echo Replies received.")     
 
     def __sendIcmpTraceRoute(self, host):
         print("sendIcmpTraceRoute Started...") if self.__DEBUG_IcmpHelperLibrary else 0
