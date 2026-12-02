@@ -210,7 +210,7 @@ class IcmpHelperLibrary:
             # Hint: Work through comparing each value and identify if this is a valid response.
             identifierMatches = (self.getPacketIdentifier() == icmpReplyPacket.getIcmpIdentifier())
             sequenceMatches = (self.getPacketSequenceNumber() == icmpReplyPacket.getIcmpSequenceNumber())
-            dataMatches = (self.getDataRaw() == icmpReplyPacket.getIcmpData())
+            dataMatches = (self.getDataRaw().encode("utf-8") == icmpReplyPacket.getIcmpData())
             expectedChecksum = icmpReplyPacket.calculateIcmpChecksum()
             actualChecksum = icmpReplyPacket.getIcmpHeaderChecksum()
             checksumMatches = expectedChecksum == actualChecksum
@@ -407,9 +407,19 @@ class IcmpHelperLibrary:
                         }
 
                     elif icmpType == 0:                         # Echo Reply
+                        if len(recvPacket) < icmpOffset + 16:
+                            continue
+
+                        if icmpCode != 0 or addr[0] != self.__destinationIpAddress:
+                            continue
+
                         icmpReplyPacket = IcmpHelperLibrary.IcmpPacket_EchoReply(recvPacket)
                         self.__validateIcmpReplyPacketWithOriginalPingData(icmpReplyPacket)
                         icmpReplyPacket.printResultToConsole(self.getTtl(), timeReceived, addr)
+
+                        if not icmpReplyPacket.isValidResponse():
+                            continue  # Ignore this packet and wait for the next one
+
                         # Returns a dict with a collection of values describing the response.
                         return {
                             "valid": icmpReplyPacket.isValidResponse(),
@@ -556,7 +566,7 @@ class IcmpHelperLibrary:
             # return self.__recvPacket[36:].decode('utf-8')
 
             startPosition = self.getIcmpHeaderOffset() + 16
-            return self.__recvPacket[startPosition:].decode("utf-8")
+            return self.__recvPacket[startPosition:]
 
         def isValidResponse(self):
             return self.__isValidResponse
@@ -766,7 +776,41 @@ class IcmpHelperLibrary:
 
     def __sendIcmpTraceRoute(self, host):
         print("sendIcmpTraceRoute Started...") if self.__DEBUG_IcmpHelperLibrary else 0
-        # Build code for trace route here
+        maxHops = 30
+        destinationIp = gethostbyname(host)
+        packetIdentifier = os.getpid() & 0xFFFF
+
+        print(
+            f"Traceroute to {host} ({destinationIp}), "
+            f"{maxHops} hops maximum"
+        )
+
+        for ttl in range(1, maxHops + 1):
+            icmpPacket = IcmpHelperLibrary.IcmpPacket()
+
+            icmpPacket.buildPacket_echoRequest(packetIdentifier, ttl)
+            icmpPacket.setIcmpTarget(destinationIp)
+            icmpPacket.setTtl(ttl)
+
+            print(f"Hop {ttl}:")
+            result = icmpPacket.sendEchoRequest()
+
+            if result is None:
+                continue
+
+            if (
+                result["icmp_type"] == 0
+                and result["icmp_code"] == 0
+                and result["valid"]
+                and result["address"] == destinationIp
+            ):
+                print(f"Destination reached in {ttl} hops.")
+                return
+
+            if result["icmp_type"] == 3:
+                print("Trace stopped: destination unreachable.")
+                return
+        print(f"Trace ended: maximum of {maxHops} hops reached.")
 
     # ################################################################################################################ #
     # IcmpHelperLibrary Public Functions                                                                               #
@@ -796,11 +840,18 @@ def main():
 
 
     # Choose one of the following by uncommenting out the line
-    icmpHelperPing.sendPing("127.0.0.1")
+    # icmpHelperPing.sendPing("200.10.227.250")
     # icmpHelperPing.sendPing("www.google.com")
     # icmpHelperPing.sendPing("gaia.cs.umass.edu")
+    # icmpHelperPing.sendPing("127.0.0.1")
+    # icmpHelperPing.traceRoute("200.10.227.250")
     # icmpHelperPing.traceRoute("164.151.129.20")
     # icmpHelperPing.traceRoute("122.56.99.243")
+    # icmpHelperPing.traceRoute("127.0.0.1")
+    # icmpHelperPing.traceRoute("gaia.cs.umass.edu")
+    # icmpHelperPing.traceRoute("www.uct.ac.za")
+    icmpHelperPing.traceRoute("www.ox.ac.uk")
+
 
 
 if __name__ == "__main__":
